@@ -1861,8 +1861,14 @@
   "harvest": {
     "enabled": true,
     "every_minutes": 60,
-    "pages_per_day": 144,
-    "posted_limit": "week"
+    "pages_per_day": 24,
+    "posted_limit": "week",
+    "zones": [
+      "Londres",
+      "Singapour",
+      "Suisse",
+      "Dublin"
+    ]
   },
   "description_checks_per_run": 40,
   "verify_checks_per_run": 30,

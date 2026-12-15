@@ -413,8 +413,10 @@ DEFAULT_CONFIG = {
     "adzuna": {"enabled": True, "every_minutes": 240, "max_days_old": 3},
     "reed": {"enabled": True, "every_minutes": 60, "max_pages": 2},
     # LinkedIn via Firecrawl (secret FIRECRAWL_API_KEY) : ~1 crédit par page de 25 offres.
-    # 144 pages par jour = environ 4 300 crédits par mois.
-    "harvest": {"enabled": True, "every_minutes": 60, "pages_per_day": 144, "posted_limit": "week"},
+    # Forfait gratuit (1 000 crédits par mois) : 24 pages par jour = environ 720 crédits par mois, le reste en marge.
+    # Paris est déjà couvert par Welcome to the Jungle : Firecrawl sert aux zones étrangères.
+    "harvest": {"enabled": True, "every_minutes": 60, "pages_per_day": 24, "posted_limit": "week",
+                "zones": ["Londres", "Singapour", "Suisse", "Dublin"]},
     "description_checks_per_run": 40,  # descriptions lues avant de notifier (offres hors LinkedIn)
     "verify_checks_per_run": 30,       # offres déjà affichées recontrôlées par passage (hors LinkedIn)
     "verify_linkedin_per_run": 8,      # idem pour LinkedIn  # sites interrogés en même temps (un seul fil par site web)

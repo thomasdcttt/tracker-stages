@@ -40,7 +40,7 @@ st = {"offset": 0, "pages": 4}
 out = sources.collect_harvest(cfg, lambda *a: None, st)
 assert len(calls[-1][1]["alexandria"]) == 4 and st["offset"] == 4 and len(out) == 3
 n = len(sources.harvest_tasks(cfg))
-assert n == 5 * 0 + 4 * len(sources.HARVEST_THEMES["en"]) + len(sources.HARVEST_THEMES["fr"])
+assert n == 4 * len(sources.HARVEST_THEMES["en"])  # Londres, Singapour, Suisse, Dublin
 st2 = {"offset": n - 1, "pages": 2}
 sources.collect_harvest(cfg, lambda *a: None, st2)
 assert st2["offset"] == 1  # la rotation reboucle
@@ -57,7 +57,8 @@ sources.linkedin_detail = lambda *a: (_ for _ in ()).throw(AssertionError("pas d
 new, _ = t.cycle()
 titles = sorted(o["title"] for o in store.offers())
 assert titles == ["Off-Cycle Intern, Financial and Valuation Advisory - London", "Strategy & Operations Intern"], titles
-assert store.get_meta("last_run:LinkedIn (Firecrawl)") and int(store.get_meta("hv_offset")) == 6  # 144 pages/jour, toutes les heures
+assert all(len(c[1]["alexandria"]) <= 1 for c in calls[-1:])  # 1 page par passage horaire
+assert store.get_meta("last_run:LinkedIn (Firecrawl)") and int(store.get_meta("hv_offset")) == 1  # 24 pages/jour, toutes les heures
 # 2e passage dans l'heure : pas d'appel (budget)
 before = len(calls)
 t.cycle()
