@@ -1860,15 +1860,20 @@
   },
   "harvest": {
     "enabled": true,
-    "every_minutes": 60,
-    "pages_per_day": 24,
+    "every_minutes": 48,
+    "pages_per_day": 30,
     "posted_limit": "week",
     "zones": [
+      "France",
       "Londres",
       "Singapour",
       "Suisse",
       "Dublin"
-    ]
+    ],
+    "weights": {
+      "France": 2,
+      "Londres": 2
+    }
   },
   "description_checks_per_run": 40,
   "verify_checks_per_run": 30,

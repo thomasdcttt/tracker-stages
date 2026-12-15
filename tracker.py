@@ -415,8 +415,8 @@ DEFAULT_CONFIG = {
     # LinkedIn via Firecrawl (secret FIRECRAWL_API_KEY) : ~1 crédit par page de 25 offres.
     # Forfait gratuit (1 000 crédits par mois) : 24 pages par jour = environ 720 crédits par mois, le reste en marge.
     # Paris est déjà couvert par Welcome to the Jungle : Firecrawl sert aux zones étrangères.
-    "harvest": {"enabled": True, "every_minutes": 60, "pages_per_day": 24, "posted_limit": "week",
-                "zones": ["Londres", "Singapour", "Suisse", "Dublin"]},
+    "harvest": {"enabled": True, "every_minutes": 48, "pages_per_day": 30, "posted_limit": "week",
+                "zones": ["France", "Londres", "Singapour", "Suisse", "Dublin"], "weights": {"France": 2, "Londres": 2}},
     "description_checks_per_run": 40,  # descriptions lues avant de notifier (offres hors LinkedIn)
     "verify_checks_per_run": 30,       # offres déjà affichées recontrôlées par passage (hors LinkedIn)
     "verify_linkedin_per_run": 8,      # idem pour LinkedIn  # sites interrogés en même temps (un seul fil par site web)
@@ -567,7 +567,9 @@ class Tracker:
     def _check_filter_version(self):
         """Après un changement des règles de filtrage, les offres déjà écartées sont réexaminées."""
         cur = str(filters.FILTER_VERSION)
+        self.rescued = getattr(self, "rescued", [])
         if self.store.get_meta("filter_version") != cur:
+            self.rescued = self._rescue_rejected()
             n = self.store.purge_rejected()
             self.store.set_meta("filter_version", cur)
             if n:
@@ -580,6 +582,25 @@ class Tracker:
                 self.store.db.execute("VACUUM")  # la base est versionnée dans GitHub : on la garde compacte
             except Exception:
                 pass
+
+    def _rescue_rejected(self, days=30):
+        """v22 : offres écartées pour leur intitulé (30 derniers jours) que les nouvelles règles retiennent. Elles
+        repassent dans le circuit normal au prochain passage, même si la source ne les renvoie plus (LinkedIn bloqué)."""
+        out = []
+        rows = self.store.db.execute(
+            "SELECT uid, title, company, location, source, url FROM rejected WHERE reason LIKE 'métier%' AND ts >= ? "
+            "AND title IS NOT NULL", (time.time() - days * 86400,)).fetchall()
+        for uid, title, company, location, source, url in rows:
+            if not source or ":" not in uid:
+                continue
+            j = dict(source=source, ext_id=uid.split(":", 1)[1], title=title, company=company or "",
+                     location=location or "", url=url, apply_url=None, posted="")
+            r = self._classify(j)
+            if r["category"] and r["region"] is not None and r["intern"] != "no":
+                out.append(j)
+        if out:
+            log("Nouvelles règles : %d offre(s) écartée(s) récemment sont reprises." % len(out))
+        return out
 
     def migrate_site_keys(self):
         """Offres de sites carrières enregistrées avec une adresse à jeton de session (tal.net : /xf-.../) : on passe à
@@ -921,7 +942,12 @@ class Tracker:
         new_list, seeded_now = [], []
         details_budget = self.cfg["linkedin"]["detail_limit_per_cycle"]
         detail_queue, desc_queue, loc_queue = [], [], []
-        for name, jobs in self.collect():
+        groups = list(self.collect())
+        if self.rescued:
+            groups.append(("Réexamen des offres écartées", self.rescued))
+            self.store.set_meta("seeded:Réexamen des offres écartées", "1")  # offres nouvelles pour l'utilisateur : notifiées
+            self.rescued = []
+        for name, jobs in groups:
             seed = self.store.get_meta("seeded:" + name) is None
             for j in jobs:
                 j["uid"] = "%s:%s" % (j["source"], j["ext_id"])

@@ -7,7 +7,7 @@ import re
 import unicodedata
 
 # À incrémenter à chaque changement de règles : les offres déjà écartées sont alors réexaminées.
-FILTER_VERSION = 21
+FILTER_VERSION = 22
 
 
 def normalize(text):
@@ -416,10 +416,15 @@ def city_of(location, title=""):
     return _city_name(normalize(title)) or ("Paris" if reg == "France" else reg)
 
 
+# v22 : "Stage/Alternance", "Stage ou alternance" : le stage est proposé
+STAGE_OR_ALT = re.compile(r"(?<![a-z0-9])(?:stage|stagiaire|internship) (?:ou )?(?:alternance|alternant\w*)|"
+                          r"(?:alternance|alternant\w*) (?:ou )?(?:stage|stagiaire|internship)(?![a-z0-9])")
+
+
 def intern_status(title, description="", employment_type=""):
     """Retourne 'yes', 'no' ou 'unknown'."""
     t = INTERN_EXPERIENCE.sub(" ", normalize(title))
-    if CONTRACT_EXCLUDE.search(t):
+    if CONTRACT_EXCLUDE.search(t) and not STAGE_OR_ALT.search(t):
         return "no"
     if INTERN_TITLE.search(t):
         return "yes"
@@ -785,6 +790,51 @@ def _strat_ops(t, c):
     return True
 
 
+# v22 : intitulés finance en français (audit LinkedIn Paris du 15/12) que les listes ne couvraient pas.
+V22_BANK = re.compile(r"(?<![a-z0-9])(?:bank\w*|banque|bpce|natixis|credit agricole|societe generale|hsbc|bnp|cic|lcl|"
+                      r"oddo|caisse d epargne|banque postale|mufg|smbc|mizuho|ing)(?![a-z0-9])")
+V22_CIB = re.compile(r"(?<![a-z0-9])(?:corporate (?:and |& )?investment bank\w*|cib|hsbc|natixis corporate)(?![a-z0-9])")
+V22_HARD = _rx([r"comptab\w*", r"accounting", r"controle de gestion", r"controller", r"juridique", r"legal",
+                r"compliance", r"conformite", r"middle office", r"back office", r"it", r"data", r"quant\w*",
+                r"developpe\w*", r"developer", r"marketing", r"communication", r"rh", r"hr"])
+# Avant les exclusions générales (immobilier côté investissement ou financement)
+V22_PRE = [
+    ("M&A / IBD", _rx([r"real estate structured finance", r"financements? structures? immobiliers?",
+                        r"structured export\w*", r"export finance", r"financements? (?:a l )?export",
+                        r"real estate finance analysts?", r"syndication financements? immobiliers?"]), None),
+    ("Asset Management", _rx([r"gestion de fonds immobiliers", r"real estate asset managers?", r"fund managers?",
+                              r"fund management", r"asset managers?", r"analyste fund management"]), "fin"),
+]
+# En dernier recours, avant "hors périmètre"
+V22_POST = [
+    ("M&A / IBD", _rx([r"m et a", r"evaluation financiere", r"equity listing", r"listing analysts?"]), None),
+    ("Private Equity", _rx([r"special opportunities", r"special situations", r"participations?"]), "fin"),
+    ("Asset Management", _rx([r"fonds cotes", r"analyste fonds", r"selection de fonds", r"fund selection",
+                              r"multi ?gestion"]), None),
+    ("Sales & Trading", _rx([r"vendeur\w*", r"vendeuse\w*"]), "bank"),
+    ("M&A / IBD", _rx([r"analyste credit", r"credit analysts?", r"credits? structures?", r"credits? syndiques?",
+                       r"analyste corporate", r"syndication"]), "bank"),
+    ("M&A / IBD", _rx([r"relationship managers?", r"charge(?: e)? d affaires"]), "cib"),
+]
+
+
+def _v22(rules, t, c):
+    if V22_HARD.search(t):
+        return None
+    for cat, rx, ctx in rules:
+        if not rx.search(t):
+            continue
+        if ctx == "fin" and not (c and (FIN_COMPANY.search(c) or AM_COMPANY.search(c) or V22_BANK.search(c)
+                                        or re.search(r"(?<![a-z0-9])(?:real estate managers?|immobilier|reim|am)(?![a-z0-9])", c))):
+            continue
+        if ctx == "bank" and not (c and (BANKS.search(c) or V22_BANK.search(c))):
+            continue
+        if ctx == "cib" and not (c and V22_CIB.search(c)):
+            continue
+        return cat
+    return None
+
+
 def categorize(title, company=""):
     """Renvoie (categorie, raison_exclusion). categorie=None si hors périmètre."""
     t = normalize(title)
@@ -822,6 +872,9 @@ def categorize(title, company=""):
         t_for_excl = re.sub(r"(?<![a-z0-9])real estate(?![a-z0-9])", " ", t_for_excl)
     if company and BANKS.search(c):  # "Fund Finance" en banque = financement de fonds (IBD), pas la finance d'un GP
         t_for_excl = re.sub(r"(?<![a-z0-9])fund finance(?![a-z0-9])", " ", t_for_excl)
+    v = _v22(V22_PRE, t, c)
+    if v and not (company and STRAT_BAD_COMPANY.search(c)):
+        return v, None
     m = ROLE_EXCLUDE.search(t_for_excl)
     if m:
         return None, "métier exclu (%s)" % m.group(0).strip()
@@ -844,6 +897,9 @@ def categorize(title, company=""):
     house = _house_category(t, company)
     if house:
         return house, None
+    v = _v22(V22_POST, t, c)
+    if v and not (company and STRAT_BAD_COMPANY.search(c)):
+        return v, None
     return None, "métier hors périmètre"
 
 

@@ -40,7 +40,7 @@ st = {"offset": 0, "pages": 4}
 out = sources.collect_harvest(cfg, lambda *a: None, st)
 assert len(calls[-1][1]["alexandria"]) == 4 and st["offset"] == 4 and len(out) == 3
 n = len(sources.harvest_tasks(cfg))
-assert n == 4 * len(sources.HARVEST_THEMES["en"])  # Londres, Singapour, Suisse, Dublin
+assert n == 2 * len(sources.HARVEST_THEMES["fr"]) + 5 * len(sources.HARVEST_THEMES["en"])  # v22 : France et Londres x2
 st2 = {"offset": n - 1, "pages": 2}
 sources.collect_harvest(cfg, lambda *a: None, st2)
 assert st2["offset"] == 1  # la rotation reboucle

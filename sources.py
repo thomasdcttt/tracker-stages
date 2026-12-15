@@ -1556,21 +1556,26 @@ HARVEST_THEMES = {
     "en": ["investment banking", "M&A corporate finance", "private equity", "venture capital",
            "sales trading markets", "asset management investment", "credit debt", "commodities trading",
            "strategy operations", "chief of staff business operations"],
-    "fr": ["M&A banque d'affaires", "private equity LBO", "marchés financiers trading", "gestion d'actifs",
-           "strategy operations", "chief of staff"],
+    # v22 : requêtes de l'audit Paris du 15/12 (celles qui ramenaient les offres manquées)
+    "fr": ["M&A", "private equity", "investment banking", "corporate finance", "asset management", "trading",
+           "sales marchés financiers", "venture capital", "financement structuré dette", "analyste investissement",
+           "equity research", "analyste crédit", "strategy operations", "chief of staff"],
 }
 HARVEST_ZONES = [("Londres", "London, United Kingdom", "en"), ("Singapour", "Singapore", "en"),
                  ("Suisse", "Switzerland", "en"), ("Dublin", "Dublin, Ireland", "en"), ("France", "Paris, France", "fr")]
 
 
 def harvest_tasks(cfg):
+    """Liste de rotation. v22 : une zone de poids 2 (France, Londres) revient deux fois par tour."""
     h = cfg.get("harvest") or {}
+    weights = h.get("weights") or {}
+    zones = [z for z in HARVEST_ZONES if z[0] in (h.get("zones") or [x for x, _, _ in HARVEST_ZONES])]
     out = []
-    for zone, loc, lang in HARVEST_ZONES:
-        if zone not in (h.get("zones") or [z for z, _, _ in HARVEST_ZONES]):
-            continue
-        for theme in (h.get("themes") or {}).get(lang) or HARVEST_THEMES[lang]:
-            out.append(dict(zone=zone, location=loc, search=theme))
+    for rnd in range(max([int(weights.get(z, 1)) for z, _, _ in zones] or [1])):
+        for zone, loc, lang in zones:
+            if int(weights.get(zone, 1)) > rnd:
+                for theme in (h.get("themes") or {}).get(lang) or HARVEST_THEMES[lang]:
+                    out.append(dict(zone=zone, location=loc, search=theme))
     return out
 
 
