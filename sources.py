@@ -1548,6 +1548,88 @@ def collect_reed(cfg, log):
     return list(out.values())
 
 
+# ---------------------------------------------------------------- LinkedIn via Firecrawl (HarvestAPI)
+# La recherche publique de LinkedIn bloque les serveurs de GitHub. Firecrawl (clé FIRECRAWL_API_KEY) interroge
+# LinkedIn pour nous via son fournisseur HarvestAPI, avec un vrai filtre « stage » : ~1 crédit Firecrawl par page
+# de 25 offres. Les recherches tournent d'un passage à l'autre dans la limite d'un budget de pages par jour.
+HARVEST_THEMES = {
+    "en": ["investment banking", "M&A corporate finance", "private equity", "venture capital",
+           "sales trading markets", "asset management investment", "credit debt", "commodities trading",
+           "strategy operations", "chief of staff business operations"],
+    "fr": ["M&A banque d'affaires", "private equity LBO", "marchés financiers trading", "gestion d'actifs",
+           "strategy operations", "chief of staff"],
+}
+HARVEST_ZONES = [("Londres", "London, United Kingdom", "en"), ("Singapour", "Singapore", "en"),
+                 ("Suisse", "Switzerland", "en"), ("Dublin", "Dublin, Ireland", "en"), ("France", "Paris, France", "fr")]
+
+
+def harvest_tasks(cfg):
+    h = cfg.get("harvest") or {}
+    out = []
+    for zone, loc, lang in HARVEST_ZONES:
+        if zone not in (h.get("zones") or [z for z, _, _ in HARVEST_ZONES]):
+            continue
+        for theme in (h.get("themes") or {}).get(lang) or HARVEST_THEMES[lang]:
+            out.append(dict(zone=zone, location=loc, search=theme))
+    return out
+
+
+def parse_harvest(data):
+    jobs = []
+    for e in (data or {}).get("elements") or []:
+        jid = str(e.get("id") or "")
+        if not jid or not e.get("title"):
+            continue
+        jobs.append(dict(source="LinkedIn", ext_id=jid, title=e["title"], company=(e.get("company") or {}).get("name") or "",
+                         location=(e.get("location") or {}).get("linkedinText") or "",
+                         url="https://www.linkedin.com/jobs/view/%s/" % jid, apply_url=None,
+                         posted=norm_posted(e.get("postedAgo") or e.get("postedDate") or ""),
+                         employment_type="Internship", harvest=True))
+    return jobs
+
+
+def collect_harvest(cfg, log, state):
+    """LinkedIn par Firecrawl : `pages` recherches par passage, à tour de rôle (state['offset'])."""
+    key = os.environ.get("FIRECRAWL_API_KEY", "")
+    if not key:
+        raise SourceError("clé Firecrawl absente (secret FIRECRAWL_API_KEY)")
+    h = cfg.get("harvest") or {}
+    tasks = harvest_tasks(cfg)
+    n = len(tasks)
+    if not n:
+        return []
+    off = int(state.get("offset", 0)) % n
+    pages = max(1, min(20, int(state.get("pages", h.get("pages_per_run", 6)))))
+    calls = [tasks[(off + i) % n] for i in range(min(pages, n))]
+    body = {"alexandria": [{"provider": "harvestapi", "capability": "linkedin/search-jobs",
+                            "options": {"search": t["search"], "location": t["location"], "employmentType": "internship",
+                                        "postedLimit": h.get("posted_limit", "week"), "page": 1}} for t in calls],
+            "timeout": 60000}
+    status, txt = http("https://api.firecrawl.dev/v2/scrape", method="POST", data=body, timeout=90,
+                       headers={"Authorization": "Bearer " + key, "Accept": "application/json"})
+    if status in (401, 403):
+        raise SourceError("clé Firecrawl refusée (HTTP %d)" % status)
+    if status == 402:
+        raise SourceError("crédits Firecrawl épuisés (HTTP 402)")
+    if status != 200:
+        raise SourceError("HTTP %d" % status)
+    res = json.loads(txt)
+    results = ((res.get("data") or {}).get("alexandria")) or res.get("alexandria") or []
+    out, ok = {}, 0
+    for t, r in zip(calls, results):
+        if r.get("error"):
+            log("LinkedIn (Firecrawl) %s · %s : %s" % (t["zone"], t["search"], str(r.get("error"))[:120]))
+            continue
+        ok += 1
+        for j in parse_harvest(r.get("data")):
+            out[j["ext_id"]] = j
+    if results and not ok:
+        raise SourceError("toutes les recherches ont échoué")
+    state["offset"] = (off + len(calls)) % n
+    state["used"] = len(calls)
+    return list(out.values())
+
+
 SITE_COLLECTORS = {
     "workday": collect_workday_site,
     "oracle": collect_oracle_site,

@@ -7,7 +7,7 @@ import re
 import unicodedata
 
 # À incrémenter à chaque changement de règles : les offres déjà écartées sont alors réexaminées.
-FILTER_VERSION = 18
+FILTER_VERSION = 19
 
 
 def normalize(text):
@@ -192,6 +192,7 @@ CAT_PATTERNS = {
         # v10 (échantillon de référence) : Macquarie "Generalist Advisory", Rothschild "Arrowpoint Advisory",
         # SGX "GSO, Debt & Equity"
         r"generalist advisory", r"arrowpoint\w*", r"debt (?:and )?equity",
+        r"(?:financial (?:and )?)?valuation advisory",  # v19 : Houlihan Lokey FVA
         r"asset rotation", r"(?:loan|debt|credit) distribution",  # v13 : CA-CIB "Distribution & Asset Rotation"
         r"business (?:and )?capital advisory",  # v15 : conseil en restructuration (KR8, Quantuma)
         r"fund finance",  # financement de fonds en banque (ING) ; exclu chez un gérant (voir BANKS dans categorize)
@@ -732,6 +733,41 @@ FIN_COMPANY = re.compile(r"(?<![a-z0-9])(?:capital|partners|partenaires|invest\w
                          r"macquarie|meridiam|antin|bpifrance|wendel|amundi|axa im|natixis|rothschild|lazard)(?![a-z0-9])")
 
 
+# v19 : Stratégie & Ops (surtout en tech) : strategy & operations, BizOps, corporate strategy, chief of staff,
+# founder's associate, bras droit. Le conseil, le marketing, le merchandising, la tech pure et la logistique restent exclus.
+STRAT_OPS = _rx([
+    r"strategy (?:and |& )?operations?", r"strategy (?:and |& )?ops", r"strat ops", r"bizops", r"biz ops",
+    r"business operations?", r"chief of staff", r"founders? associates?", r"founder s associates?", r"bras droit\w*",
+    r"ceo office", r"office of the ceo", r"bureau du ceo", r"corporate strategy", r"strategie (?:d entreprise|corporate|groupe)",
+    r"strategy analysts?", r"strategic (?:initiatives?|planning|projects?|finance)", r"operations strategy",
+    r"strategy", r"strategie", r"strategique", r"revenue operations", r"revops", r"operations?", r"ops",
+    r"chef de projet strategi\w*", r"charge e? de mission (?:strategi\w*|aupres)",
+])
+STRAT_EXCLUDE = _rx([
+    r"marketing", r"brand\w*", r"marque", r"communication", r"content", r"contenu", r"social media", r"seo", r"sea",
+    r"consult\w*", r"conseil", r"merchandis\w*", r"design\w*", r"ux", r"ui", r"engineer\w*", r"ingenieur\w*",
+    r"developer", r"developpeur\w*", r"software", r"data scientists?", r"rh", r"hr", r"talent", r"recrut\w*",
+    r"supply chain", r"logisti\w*", r"warehouse", r"entrepot", r"maintenance", r"production", r"usine", r"manufactur\w*",
+    r"achats?", r"procurement", r"juridique", r"legal", r"comptab\w*", r"accounting", r"customer (?:success|support|service)",
+    r"service client", r"middle office", r"back office", r"risk\w*", r"risques?", r"compliance", r"conformite",
+    r"it", r"cyber\w*", r"digital", r"retail", r"magasin", r"store", r"restaurant", r"hotel\w*", r"event\w*",
+    r"evenement\w*", r"sales", r"commercial\w*", r"vente", r"account (?:executive|manager)", r"clinical", r"clinique",
+])
+STRAT_ONLY_OPS = re.compile(r"^(?:.*?(?<![a-z0-9])(?:operations?|ops)(?![a-z0-9]).*)$")
+
+
+def _strat_ops(t, c):
+    """Catégorie « Stratégie & Ops » ? Les opérations seules ne comptent pas chez une banque ou un gérant (back office)."""
+    m = STRAT_OPS.search(t)
+    if not m or STRAT_EXCLUDE.search(t):
+        return False
+    only_ops = not re.search(r"(?<![a-z0-9])(?:strateg\w*|bizops|biz ops|chief of staff|founders?|bras droit|ceo)(?![a-z0-9])", t)
+    if only_ops and c and (BANKS.search(c) or AM_COMPANY.search(c) or IB_HOUSES.search(c) or COMMO_HOUSES.search(c)
+                           or any(rx.search(c) for rx in INVEST_HOUSES.values())):
+        return False
+    return True
+
+
 def categorize(title, company=""):
     """Renvoie (categorie, raison_exclusion). categorie=None si hors périmètre."""
     t = normalize(title)
@@ -756,6 +792,11 @@ def categorize(title, company=""):
                     return cat, None
         return "Commodities", None
     t = AM_ASSISTANT_OK.sub(" gerant ", t)
+    # Stratégie & Ops : après le conseil et les commodities, avant les exclusions propres aux métiers de la finance.
+    # Un intitulé finance explicite (M&A, PE, marchés...) garde sa catégorie finance.
+    if _strat_ops(t, c) and not any(CAT_RX[k].search(t) for k in ("M&A / IBD", "Private Equity", "Venture Capital",
+                                                                    "Sales & Trading", "Asset Management")):
+        return "Stratégie & Ops", None
     t_for_excl = ROLE_EXCLUDE_EXCEPTIONS.sub(" ", t)
     if SECTOR_OK.search(t):  # "Investment Banking, Consumer Retail Group", "Equity Research Immobilier"
         for w in SECTOR_WORDS:

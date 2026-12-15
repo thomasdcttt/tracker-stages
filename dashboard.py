@@ -42,7 +42,7 @@ PAGE = r"""<!doctype html>
   --ink:#f5f6fa;--ink2:#d5d9e3;--mute:#9298a8;--mute2:#5f6677;
   --acc:#5b7cff;--acc2:#9d6bff;--acc3:#ff5fa2;--ok:#2fd39a;--warn:#ffb547;--err:#ff5c6c;--star:#ffc23d;
   --grad:linear-gradient(120deg,#3f6bff 0%,#8b5cf6 55%,#ec4899 100%);
-  --ibd:#a78bfa;--pe:#34d399;--vc:#fb923c;--st:#60a5fa;--am:#22d3ee;--co:#fbbf24;
+  --ibd:#a78bfa;--pe:#34d399;--vc:#fb923c;--st:#60a5fa;--am:#22d3ee;--co:#fbbf24;--so:#f472b6;
   --seg:#1b1e27;--segon:#f5f6fa;--segink:#0b0d12;
   --shadow:0 1px 0 rgba(255,255,255,.035) inset,0 2px 4px rgba(0,0,0,.35);
   --r:22px;--ease:cubic-bezier(.2,.8,.2,1);
@@ -51,7 +51,7 @@ PAGE = r"""<!doctype html>
   --bg:#f2f3f7;--bg2:#e8eaf0;--card:#ffffff;--card2:#f3f4f8;--line:rgba(15,20,40,.08);--line2:rgba(15,20,40,.16);
   --ink:#0d1020;--ink2:#2a2f40;--mute:#5d6477;--mute2:#8b91a2;
   --acc:#3d5cff;--acc2:#7c4dff;--acc3:#e8338a;--ok:#08a06c;--warn:#b86e00;--err:#e3354a;--star:#d98a00;
-  --ibd:#7c3aed;--pe:#059669;--vc:#ea580c;--st:#2563eb;--am:#0891b2;--co:#b45309;
+  --ibd:#7c3aed;--pe:#059669;--vc:#ea580c;--st:#2563eb;--am:#0891b2;--co:#b45309;--so:#db2777;
   --seg:#e4e6ed;--segon:#ffffff;--segink:#0d1020;
   --shadow:0 1px 2px rgba(16,24,40,.06),0 3px 8px -4px rgba(16,24,40,.12);
 }}
@@ -345,6 +345,7 @@ hr.sep{border:0;border-top:1px solid var(--line);margin:18px 0}
 <symbol id="i-vc" viewBox="0 0 24 24"><path d="M9.5 14.5 6 11c1.6-4.3 5-7.7 13-8.5-.8 8-4.2 11.4-8.5 13z"/><path d="M6.5 14.5C5 15.5 4 18 4 20c2 0 4.5-1 5.5-2.5"/><circle cx="14.5" cy="9.5" r="1.7"/></symbol>
 <symbol id="i-st" viewBox="0 0 24 24"><path d="M3 17l5.5-5.5 4 4L20 8"/><path d="M14.5 8H20v5.5"/></symbol>
 <symbol id="i-am" viewBox="0 0 24 24"><path d="M12 3.5 3 8.5l9 5 9-5z"/><path d="M3 12.5l9 5 9-5"/><path d="M3 16.5l9 5 9-5"/></symbol>
+<symbol id="i-so" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="m15.5 8.5-2.2 4.8-4.8 2.2 2.2-4.8z"/></symbol>
 <symbol id="i-co" viewBox="0 0 24 24"><path d="M12 3s6.5 6.6 6.5 11.3a6.5 6.5 0 0 1-13 0C5.5 9.6 12 3 12 3z"/><path d="M9 14.5a3 3 0 0 0 3 3"/></symbol>
 <symbol id="i-all" viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="2"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="2"/></symbol>
 <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s-7-6.1-7-11.4a7 7 0 0 1 14 0C19 14.9 12 21 12 21z"/><circle cx="12" cy="9.6" r="2.4"/></symbol>
@@ -477,7 +478,7 @@ const LS = {
 };
 const DAY = 86400;
 const CATS = [["M&A / IBD","--ibd","ibd"],["Private Equity","--pe","pe"],["Venture Capital","--vc","vc"],["Sales & Trading","--st","st"],
-              ["Asset Management","--am","am"],["Commodities","--co","co"]];
+              ["Asset Management","--am","am"],["Commodities","--co","co"],["Stratégie & Ops","--so","so"]];
 const CATVAR = Object.fromEntries(CATS.map(c => [c[0], c[1]])), CATICO = Object.fromEntries(CATS.map(c => [c[0], c[2]]));
 const STATUSES = [["a_postuler","À postuler","--mute"],["postule","Postulé","--acc"],["test","Test en ligne","--am"],
                   ["entretien","Entretiens","--acc2"],["offre","Offre reçue","--ok"],["refuse","Refusé","--err"],["abandon","Abandonné","--mute2"]];

@@ -510,6 +510,15 @@
     "max_pages": 3,
     "recent_days": 30,
     "queries": [
+      "strategy operations",
+      "bizops",
+      "business operations",
+      "chief of staff",
+      "bras droit",
+      "founder associate",
+      "corporate strategy",
+      "stratégie",
+      "operations",
       "M&A",
       "fusions acquisitions",
       "banque d'affaires",
@@ -1828,7 +1837,7 @@
   "location_checks_per_run": 60,
   "date_checks_per_run": 40,
   "muse": {
-    "enabled": true,
+    "enabled": false,
     "max_pages": 15,
     "locations": [
       "London, United Kingdom",
@@ -1848,6 +1857,12 @@
     "enabled": true,
     "every_minutes": 60,
     "max_pages": 2
+  },
+  "harvest": {
+    "enabled": true,
+    "every_minutes": 60,
+    "pages_per_day": 144,
+    "posted_limit": "week"
   },
   "description_checks_per_run": 40,
   "verify_checks_per_run": 30,

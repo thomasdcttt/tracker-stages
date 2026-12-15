@@ -176,6 +176,9 @@ DEFAULT_CONFIG = {
         "max_pages": 3,
         "recent_days": 30,
         "queries": [
+            # v19 : Stratégie & Ops (startups et tech)
+            "strategy operations", "bizops", "business operations", "chief of staff", "bras droit", "founder associate",
+            "corporate strategy", "stratégie", "operations",
             "M&A", "fusions acquisitions", "banque d'affaires", "corporate finance", "private equity",
             "capital investissement", "LBO", "venture capital", "capital risque", "sales trading", "trading",
             "trader", "sales", "marchés financiers", "marchés de capitaux", "fixed income", "dérivés",
@@ -404,11 +407,14 @@ DEFAULT_CONFIG = {
     "location_checks_per_run": 60,
     "date_checks_per_run": 40,  # offres sans date de publication : date lue sur la page de l'offre  # offres de sites carrières sans lieu : lecture du lieu sur la page de l'offre
     # Agrégateurs à API officielle : The Muse (sans clé), Adzuna et Reed (clés gratuites dans les secrets GitHub)
-    "muse": {"enabled": True, "max_pages": 15,
+    "muse": {"enabled": False, "max_pages": 15,
              "locations": ["London, United Kingdom", "Paris, France", "Zurich, Switzerland", "Geneva, Switzerland",
                            "Singapore, Singapore", "Dublin, Ireland"]},
     "adzuna": {"enabled": True, "every_minutes": 240, "max_days_old": 3},
     "reed": {"enabled": True, "every_minutes": 60, "max_pages": 2},
+    # LinkedIn via Firecrawl (secret FIRECRAWL_API_KEY) : ~1 crédit par page de 25 offres.
+    # 144 pages par jour = environ 4 300 crédits par mois.
+    "harvest": {"enabled": True, "every_minutes": 60, "pages_per_day": 144, "posted_limit": "week"},
     "description_checks_per_run": 40,  # descriptions lues avant de notifier (offres hors LinkedIn)
     "verify_checks_per_run": 30,       # offres déjà affichées recontrôlées par passage (hors LinkedIn)
     "verify_linkedin_per_run": 8,      # idem pour LinkedIn  # sites interrogés en même temps (un seul fil par site web)
@@ -786,6 +792,20 @@ class Tracker:
             tasks.append(("MyCareersFuture", "mcf", lambda: sources.collect_mcf(c, log), None))
         if (c.get("muse") or {}).get("enabled"):
             tasks.append(("The Muse", "muse", lambda: sources.collect_muse(c, log), None))
+        # LinkedIn via Firecrawl (clé FIRECRAWL_API_KEY) : budget de pages par jour réparti sur les passages
+        hv = c.get("harvest") or {}
+        if hv.get("enabled") and os.environ.get("FIRECRAWL_API_KEY"):
+            last = float(self.store.get_meta("last_run:LinkedIn (Firecrawl)", 0) or 0)
+            every = float(hv.get("every_minutes", 60))
+            if time.time() - last >= every * 60 - 120:
+                pages = max(1, int(round(float(hv.get("pages_per_day", 144)) * every / 1440)))
+                hst = {"offset": int(self.store.get_meta("hv_offset", 0) or 0), "pages": pages}
+
+                def hv_finish(hst=hst):
+                    self.store.set_meta("hv_offset", hst.get("offset", 0))
+                    self.store.set_meta("last_run:LinkedIn (Firecrawl)", time.time())
+                tasks.append(("LinkedIn (Firecrawl)", "firecrawl", lambda hst=hst: sources.collect_harvest(c, log, hst),
+                              hv_finish))
         # API à quota (clés dans les secrets GitHub) : appelées moins souvent, seulement si la clé existe
         for name, key_env, fn, every in (("Adzuna", "ADZUNA_APP_KEY", sources.collect_adzuna, "adzuna"),
                                          ("Reed", "REED_API_KEY", sources.collect_reed, "reed")):
@@ -916,6 +936,13 @@ class Tracker:
                     if probe["ok"] or probe["intern"] == "unknown":
                         loc_queue.append((j, seed))
                         continue
+                if j.get("harvest"):
+                    # LinkedIn via Firecrawl : filtre « stage » de LinkedIn fiable, pas de page de détail à lire
+                    if r["ok"]:
+                        self._accept(j, r, seed, new_list)
+                    else:
+                        self.store.add_rejected(j["uid"], r["reason"] or "?", j)
+                    continue
                 if j["source"] == "LinkedIn" and (r["ok"] or r["intern"] == "unknown"):
                     # On va chercher le lien carrière (et confirmer le stage si besoin)
                     detail_queue.append((0 if r["ok"] else 1, j, r, seed))
@@ -1295,7 +1322,8 @@ def write_dashboard(store, cfg, next_run=None):
         "Site · %s" % x.get("label", x["company"]) for x in cfg.get("sites") or [] if x.get("enabled", True)} | (
         {"MyCareersFuture"} if (cfg.get("mcf") or {}).get("enabled") else set()) | (
         {"The Muse"} if (cfg.get("muse") or {}).get("enabled") else set()) | {
-        n for n, k, e in (("Adzuna", "ADZUNA_APP_KEY", "adzuna"), ("Reed", "REED_API_KEY", "reed"))
+        n for n, k, e in (("Adzuna", "ADZUNA_APP_KEY", "adzuna"), ("Reed", "REED_API_KEY", "reed"),
+                          ("LinkedIn (Firecrawl)", "FIRECRAWL_API_KEY", "harvest"))
         if (cfg.get(e) or {}).get("enabled") and os.environ.get(k)}
     repo = os.environ.get("GITHUB_REPOSITORY", "")
     payload = {
