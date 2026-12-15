@@ -7,7 +7,7 @@ import re
 import unicodedata
 
 # À incrémenter à chaque changement de règles : les offres déjà écartées sont alors réexaminées.
-FILTER_VERSION = 19
+FILTER_VERSION = 20
 
 
 def normalize(text):
@@ -740,7 +740,8 @@ STRAT_OPS = _rx([
     r"business operations?", r"chief of staff", r"founders? associates?", r"founder s associates?", r"bras droit\w*",
     r"ceo office", r"office of the ceo", r"bureau du ceo", r"corporate strategy", r"strategie (?:d entreprise|corporate|groupe)",
     r"strategy analysts?", r"strategic (?:initiatives?|planning|projects?|finance)", r"operations strategy",
-    r"strategy", r"strategie", r"strategique", r"revenue operations", r"revops", r"operations?", r"ops",
+    r"strategy", r"strategie", r"strategique", r"revenue operations", r"revops",
+    r"(?:product|ai|growth|business|bizdev|go to market|gtm) (?:and |& )?operations?",
     r"chef de projet strategi\w*", r"charge e? de mission (?:strategi\w*|aupres)",
 ])
 STRAT_EXCLUDE = _rx([
@@ -752,14 +753,27 @@ STRAT_EXCLUDE = _rx([
     r"service client", r"middle office", r"back office", r"risk\w*", r"risques?", r"compliance", r"conformite",
     r"it", r"cyber\w*", r"digital", r"retail", r"magasin", r"store", r"restaurant", r"hotel\w*", r"event\w*",
     r"evenement\w*", r"sales", r"commercial\w*", r"vente", r"account (?:executive|manager)", r"clinical", r"clinique",
+    r"planning strategique", r"strategic planning", r"planneur\w*", r"planner\w*", r"presse", r"press", r"influence",
+    r"affaires publiques", r"public affairs", r"medias?", r"media planning",
 ])
 STRAT_ONLY_OPS = re.compile(r"^(?:.*?(?<![a-z0-9])(?:operations?|ops)(?![a-z0-9]).*)$")
 
 
+STRAT_BAD_COMPANY = _rx([r"consult\w*", r"consultancy", r"conseil", r"recruit\w*", r"recrutement", r"staffing",
+                         r"search", r"talent\w*", r"interim", r"agency", r"agence", r"executive search",
+                         # cabinets de conseil et agences de communication dont le nom ne le dit pas
+                         r"wavestone", r"accenture", r"capgemini", r"sia partners", r"onepoint", r"kpmg", r"deloitte",
+                         r"ey", r"pwc", r"mazars", r"forvis", r"bearingpoint", r"eleven strategy", r"roland berger",
+                         r"oliver wyman", r"bcg", r"boston consulting", r"mckinsey", r"bain", r"kearney", r"publicis",
+                         r"omnicom\w*", r"havas", r"wpp", r"landor", r"dentsu", r"tbwa", r"ddb", r"ogilvy", r"sopra\w*",
+                         r"alten", r"akkodis", r"devoteam", r"cgi", r"atos", r"ibm"])
+
+
 def _strat_ops(t, c):
-    """Catégorie « Stratégie & Ops » ? Les opérations seules ne comptent pas chez une banque ou un gérant (back office)."""
+    """Catégorie « Stratégie & Ops » ? Ni cabinet de conseil ni agence de recrutement ; les opérations seules ne
+    comptent pas chez une banque ou un gérant (back office)."""
     m = STRAT_OPS.search(t)
-    if not m or STRAT_EXCLUDE.search(t):
+    if not m or STRAT_EXCLUDE.search(t) or (c and STRAT_BAD_COMPANY.search(c)):
         return False
     only_ops = not re.search(r"(?<![a-z0-9])(?:strateg\w*|bizops|biz ops|chief of staff|founders?|bras droit|ceo)(?![a-z0-9])", t)
     if only_ops and c and (BANKS.search(c) or AM_COMPANY.search(c) or IB_HOUSES.search(c) or COMMO_HOUSES.search(c)
