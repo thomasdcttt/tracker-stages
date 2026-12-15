@@ -79,3 +79,6 @@ assert filters.classify("Stage M&A", "Paris", "", "", company="Danone")["categor
 assert filters.classify("Trading Operations Intern", "Geneva", "", "", company="Trafigura")["category"] == "Commodities"
 assert not tracker.DEFAULT_CONFIG["muse"]["enabled"]
 print("v19 : OK")
+assert filters.region_of("London (On-site)") == "Londres" and filters.region_of("Greater London (On-site)") == "Londres"
+assert filters.region_of("London, Ontario, Canada") is None
+print("lieux LinkedIn avec mode de travail : OK")

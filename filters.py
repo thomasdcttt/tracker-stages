@@ -7,7 +7,7 @@ import re
 import unicodedata
 
 # À incrémenter à chaque changement de règles : les offres déjà écartées sont alors réexaminées.
-FILTER_VERSION = 20
+FILTER_VERSION = 21
 
 
 def normalize(text):
@@ -365,6 +365,9 @@ NOT_LONDON = _rx([r"new london", r"east london", r"london ontario", r"ontario", 
 
 def region_of(location, title=""):
     """'France' (Paris et Île-de-France uniquement), 'Suisse', 'Singapour', 'Londres' ou None."""
+    # v21 : LinkedIn ajoute le mode de travail entre parenthèses ; « London (On-site) » passait pour London (Ontario)
+    location = re.sub(r"(?i)\(\s*(?:on-?site|onsite|hybrid|hybride|remote|sur site|t[ée]l[ée]travail|[àa] distance)\s*\)",
+                      " ", location or "")
     loc = normalize(location)
     reg = _zone(loc)
     if reg:
