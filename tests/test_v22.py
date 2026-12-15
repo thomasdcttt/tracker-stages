@@ -35,3 +35,7 @@ h = cfg["harvest"]
 per_day = 1440 / h["every_minutes"] * round(h["pages_per_day"] * h["every_minutes"] / 1440)
 assert per_day * 31 <= 1000, per_day  # forfait Firecrawl gratuit : 1 000 crédits par mois
 print("v22 OK")
+r = f.classify("Sales Development Representative - French Mid-Market (Internship / Alternance)", "Paris", "", "Internship", company="Napta")
+assert not r["ok"], r
+assert f.classify("Fixed Income Sales Intern", "Paris", "", "Internship", company="MUFG")["category"] == "Sales & Trading"
+print("v22 SaaS OK")

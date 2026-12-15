@@ -7,7 +7,7 @@ import re
 import unicodedata
 
 # À incrémenter à chaque changement de règles : les offres déjà écartées sont alors réexaminées.
-FILTER_VERSION = 22
+FILTER_VERSION = 23
 
 
 def normalize(text):
@@ -257,6 +257,9 @@ CAT_RX = {k: _rx(v) for k, v in CAT_PATTERNS.items()}
 
 # "Sales" seul : accepté seulement avec un contexte marchés
 SALES_RX = _rx([r"sales", r"vente", r"vendeur", r"vendeuse"])
+# v22 : vente de logiciels (SDR, BDR, account executive) : pas des marchés financiers
+SALES_SAAS = _rx([r"sales development\w*", r"sdr", r"bdr", r"business development rep\w*", r"account executives?",
+                  r"inside sales", r"saas"])
 MARKET_CTX = _rx([
     r"markets?", r"marches?", r"trading", r"fixed income", r"ficc", r"equit(?:y|ies)", r"actions",
     r"derivatives?", r"derives", r"fx", r"forex", r"change", r"rates", r"taux", r"credit",
@@ -892,7 +895,8 @@ def categorize(title, company=""):
                 continue  # v16 : "value creation", "infrastructure"... seulement en contexte financier
             # "private equity" contient "equity" : géré car S&T vérifié après PE
             return ("Private Equity" if cat == "Private Equity (faible)" else cat), None
-    if SALES_RX.search(t) and MARKET_CTX.search(t):
+    if SALES_RX.search(t) and MARKET_CTX.search(re.sub(r"(?<![a-z0-9])(?:mid|go to|small|large|enterprise) markets?(?![a-z0-9])", " ", t)) \
+            and not SALES_SAAS.search(t):
         return "Sales & Trading", None
     house = _house_category(t, company)
     if house:
